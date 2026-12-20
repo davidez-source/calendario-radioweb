@@ -2,16 +2,16 @@
   "id": "./",
   "name": "Radioweb Stelling",
   "short_name": "Radioweb",
-  "description": "Calendario di podcast e social della redazione",
+  "description": "Calendario editoriale della redazione",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f4efe6",
+  "theme_color": "#26282b",
   "icons": [
-    { "src": "icona-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icona-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icona-piena.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "logo-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "logo-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "logo-pieno.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -128,6 +128,14 @@ main{display:flex;flex-direction:column}
 .pub.solo::before{content:"";position:absolute;inset:-7px}
 .ev.via{opacity:.25}
 .ev.volo{visibility:hidden}
+.ev,.mini{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.mini.via{opacity:.25}
+.premo{scale:.95;transition:scale .45s cubic-bezier(.3,0,.6,1)}
+.ghost.tocco{scale:1;transition:scale .25s cubic-bezier(.2,.8,.2,1),box-shadow .2s,opacity .22s}
+.ghost.tocco.su{scale:1.05}
+.ghost.giu{opacity:0}
+.orlo{position:fixed;top:0;bottom:0;left:0;width:30px;z-index:19;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,color-mix(in srgb,var(--arancio) 50%,transparent),transparent)}
+.orlo.dx{left:auto;right:0;scale:-1 1}.orlo.on{opacity:1}
 aside .ev{padding:8px 10px}
 aside .ev .apri{flex-basis:165px}
 .key{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 8px 18px;font-size:.8125rem;color:var(--ink2)}
@@ -530,7 +538,7 @@ function segno(c){const s=document.createElementNS('http://www.w3.org/2000/svg',
 const SPUNTA='<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.4 7.6 3 3 6.2-7"/></svg>';
 /* dove: 'cella' (mese), 'riga' (settimana), 'largo' (giorno, elenco, barra laterale) */
 function voce(c,dove='cella',conData){
-  const b=el('div','ev'+(S.volo===c.id?' volo':'')),a=el('button','apri'),tardi=inRitardo(c),fatto=c.stato==='Pubblicato';
+  const b=el('div','ev'+(S.volo===c.id?' volo':'')+(S.drag&&P&&P.id===c.id?' via':'')),a=el('button','apri'),tardi=inRitardo(c),fatto=c.stato==='Pubblicato';
   const rub=c.rubrica&&c.rubrica!=='Generale'?c.rubrica:'',sotto=el('small');
   b.style.setProperty('--c',COLORI[c.tipo]);a.dataset.id=c.id;
   sotto.append(segno(c),dove==='largo'?[!fatto&&c.stato,c.tipo,rub].filter(Boolean).join(', '):rub||c.tipo);
@@ -546,6 +554,7 @@ function voce(c,dove='cella',conData){
   }
   b.onclick=e=>{e.stopPropagation();apri(c,null,a)};
   b.onpointerdown=e=>{if(!e.target.closest('.pub,.prog'))afferra(e,b,c)};
+  presa(b,c);
   return b;
 }
 /* un tocco: pubblicato (o non più), con Annulla */
@@ -606,6 +615,82 @@ function sposta(c,data){
   avviso(data?'Spostato a '+breve(data):'Tolto dal calendario',()=>{const n=S.items.find(x=>x.id===c.id);if(n){n.data=prima;disegna();manda('salva',{id:c.id,data:prima})}});
 }
 
+/* Telefono e tablet: tieni premuto un contenuto finché si stacca, poi portalo su un altro giorno o in Da programmare.
+   Fermo sul bordo destro o sinistro passa al mese (o alla settimana) vicino; in alto e in basso la pagina scorre. */
+const TIENI=550;let P=null;
+function presa(b,c){
+  b.addEventListener('touchstart',e=>tieni(e,b,c),{passive:true});
+  /* non passivi e presenti da subito: una volta staccato il contenuto, il dito non fa scorrere la pagina */
+  b.addEventListener('touchmove',e=>{if(P&&P.b===b)P.muovi(e)},{passive:false});
+  b.addEventListener('touchend',e=>{if(P&&P.b===b)P.su(e)});
+  b.addEventListener('touchcancel',e=>{if(P&&P.b===b)P.su(e)});
+  b.addEventListener('contextmenu',e=>{if(P)e.preventDefault()});
+}
+function tieni(e,b,c){
+  if(P||S.aperta||S.drag||e.touches.length>1||e.target.closest('.pub,.prog'))return;
+  const t0=e.changedTouches[0],id=t0.identifier,x0=t0.clientX,y0=t0.clientY;
+  let x=x0,y=y0,g=null,w=0,h=0,mx,my,pronto=false,sopra=null,raf=0,lato=0,da=0,orlo=null;
+  const tocco=ev=>[...ev.changedTouches].find(k=>k.identifier===id);
+  const segna=n=>{if(sopra!==n){sopra&&sopra.classList.remove('over');sopra=n;n&&n.classList.add('over')}};
+  /* la pressione si vede subito, ma non per chi sta solo scorrendo */
+  const premi=setTimeout(()=>b.classList.add('premo'),110),stacca=setTimeout(alza,TIENI);
+  const lascia=()=>{clearTimeout(premi);clearTimeout(stacca);b.classList.remove('premo');P=null};
+  /* sopra il dito, così si vede il giorno sotto */
+  const dove=()=>[Math.max(8,Math.min(innerWidth-w-8,x-w/2)),y-h-18];
+  const segui=()=>{const[X,Y]=dove();if(pronto){mx.metti(X);my.metti(Y)}else{mx.vai(X,{resp:.24,fine:()=>pronto=true});my.vai(Y,{resp:.24})}};
+  function alza(){
+    if(!P||P.b!==b)return;
+    clearTimeout(premi);b.classList.remove('premo');
+    const r=b.getBoundingClientRect();
+    S.drag=true;b.classList.add('via');
+    try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}
+    g=voce(c,'riga');g.classList.remove('volo','via');g.classList.add('ghost','tocco');g.setAttribute('aria-hidden','true');g.querySelectorAll('button').forEach(n=>n.tabIndex=-1);
+    w=Math.min(260,Math.max(180,r.width));g.style.width=w+'px';document.body.append(g);h=g.offsetHeight;
+    let X=r.left+(r.width-w)/2,Y=r.top+(r.height-h)/2;const put=()=>g.style.transform='translate('+X+'px,'+Y+'px)';
+    mx=molla(X,v=>{X=v;put()});my=molla(Y,v=>{Y=v;put()});put();
+    orlo=el('div','orlo');document.body.append(orlo);
+    requestAnimationFrame(()=>g.classList.add('su'));
+    if(calmo.matches)pronto=true;
+    segui();raf=requestAnimationFrame(giro);
+  }
+  function giro(now){
+    const alto=document.querySelector('.testa').getBoundingClientRect().bottom+56,basso=innerHeight-64;
+    const v=y<alto?-Math.min(1,(alto-y)/56):y>basso?Math.min(1,(y-basso)/64):0;
+    if(v)scrollBy(0,Math.round(v*Math.abs(v)*18+Math.sign(v)*2));
+    const l=elenco()?0:x<24?-1:x>innerWidth-24?1:0;
+    if(l!==lato){lato=l;da=now;orlo.classList.toggle('on',!!l);if(l)orlo.classList.toggle('dx',l>0)}
+    else if(l&&now-da>700){da=now;passo(l)}
+    segna(zona(x,y));
+    raf=requestAnimationFrame(giro);
+  }
+  P={b,id:c.id,
+    muovi(ev){const t=tocco(ev);if(!t)return;x=t.clientX;y=t.clientY;
+      if(!g){if(Math.hypot(x-x0,y-y0)>10)lascia();return}
+      ev.cancelable&&ev.preventDefault();segui()},
+    su(ev){const t=tocco(ev);if(!t)return;
+      if(!g){lascia();return}
+      /* niente clic dopo il rilascio: la scheda non si apre */
+      ev.cancelable&&ev.preventDefault();cancelAnimationFrame(raf);orlo.remove();
+      const z=ev.type==='touchend'&&zona(x,y);segna(null);lascia();
+      S.drag=false;S.volo=c.id;
+      if(z&&z.dataset.zona!==(c.data||'senza'))sposta(c,z.dataset.zona==='senza'?'':z.dataset.zona);else disegna();
+      atterra(g,c,mx,my,w,h);
+    }};
+}
+/* il contenuto staccato si posa dove è finito */
+function atterra(g,c,mx,my,w,h){
+  const vede=n=>{const q=n.getBoundingClientRect();return q.width&&q.bottom>0&&q.top<innerHeight};
+  const q=[...document.querySelectorAll('#cal .ev.volo'),...document.querySelectorAll('#cal .mini[data-c="'+CSS.escape(c.id)+'"]'),...document.querySelectorAll('.ev.volo')].find(vede);
+  let n=2;
+  const giu=()=>{if(!g.isConnected)return;g.remove();if(S.volo===c.id)S.volo=null;document.querySelectorAll('.volo').forEach(n=>n.classList.remove('volo'))};
+  const f=()=>--n||giu();
+  g.classList.remove('su');setTimeout(giu,900);
+  if(!q||calmo.matches){g.classList.add('giu');setTimeout(giu,230);return}
+  const k=q.getBoundingClientRect();
+  if(q.classList.contains('mini')){g.classList.add('giu');g.style.scale=Math.max(.25,k.width/w);mx.vai(k.left+k.width/2-w/2,{resp:.3,fine:f});my.vai(k.top+k.height/2-h/2,{resp:.3,fine:f})}
+  else{g.style.width=k.width+'px';mx.vai(k.left,{resp:.32,fine:f});my.vai(k.top,{resp:.32,fine:f})}
+}
+
 /* Prima data disponibile: il giorno fisso di quel tipo (podcast venerdì, reel lunedì, post e video mercoledì) ancora senza uscite. */
 function libero(tipo,salvo){
   const o=oggi(),d=day(S.dal&&S.dal>o?S.dal:o);
@@ -632,7 +717,7 @@ function griglia(y,m){
     n.dataset.zona=s;const qui=delGiorno(s),b=buco(s);
     if(tel){
       const nomi=qui.length>3?qui.slice(0,2):qui;
-      n.append(...nomi.map(c=>{const t=el('span','mini'+(c.stato==='Pubblicato'?' ok':''),c.titolo);t.style.setProperty('--c',COLORI[c.tipo]);return t}));
+      n.append(...nomi.map(c=>{const t=el('span','mini'+(c.stato==='Pubblicato'?' ok':'')+(S.drag&&P&&P.id===c.id?' via':''),c.titolo);t.style.setProperty('--c',COLORI[c.tipo]);t.dataset.c=c.id;presa(t,c);return t}));
       if(qui.length>3)n.append(el('span','mini piu','+'+(qui.length-2)));
       if(b)n.append(el('span','mini vuoto','Podcast'));
       const k=qui.length+(b?1:0);if(k<3)n.classList.add(k<2?'r3':'r2');
@@ -663,7 +748,7 @@ function prossime(){
   if(!l.length){const n=el('div','nulla'),b=el('button','prog','Nuovo contenuto');b.onclick=()=>apri(null,null,b);n.style.setProperty('--c',COLORI.Podcast);n.append(el('p','','Niente in programma da oggi in avanti.'),b);return[n]}
   let mese='';
   for(const s of new Set(l.map(c=>c.data))){
-    const d=day(s),m=MESI[d.getMonth()],n=el('div','riga'+(s===o?' today':'')),dt=el('div','dt',GIORNI[wd(d)][0]),x=el('div','list');
+    const d=day(s),m=MESI[d.getMonth()],n=el('div','riga'+(s===o?' today':'')),dt=el('div','dt',GIORNI[wd(d)][0]),x=el('div','list');n.dataset.zona=s;
     if(m!==mese){out.push(el('h3','mh',m[0].toUpperCase()+m.slice(1)+' '+d.getFullYear()));mese=m}
     dt.append(el('b','',d.getDate()));x.append(...delGiorno(s).map(c=>voce(c,'largo')));n.append(dt,x);out.push(n);
   }
@@ -726,13 +811,16 @@ function disegna(solo){
   if(S.letto)$('senzaTxt').textContent=sen.length?'':'Tutto ha una data.';
   if(att&&document.activeElement===document.body){const n=document.querySelector('[data-id="'+CSS.escape(att)+'"]');n&&n.focus({preventScroll:true})}
 }
+/* Animazione del calendario. Prima Chrome ricalcola se è bloccato: dopo una scheda aperta e chiusa
+   poteva riusare lo stato di quando era coperto, e i giorni nuovi non rispondevano più ai tocchi. */
+function entra(k,o){const c=$('cal');c.inert=true;c.inert=false;return c.animate(k,o)}
 /* la pagina nuova entra dal lato verso cui ci si muove */
 const quando=()=>elenco()?0:sett()?day(lunedi(S.sel)).getTime():S.y*12+S.m;
 function porta(f){
   const da=quando();f();disegna();
   const v=Math.sign(quando()-da);if(!v)return;
   fermaPista();$('cal').getAnimations().forEach(a=>a.cancel());
-  $('cal').animate([{opacity:0,transform:calmo.matches?'none':'translateX('+v*36+'px)'},{opacity:1,transform:'none'}],{duration:calmo.matches?160:420,easing:'cubic-bezier(.22,1,.36,1)'});
+  entra([{opacity:0,transform:calmo.matches?'none':'translateX('+v*36+'px)'},{opacity:1,transform:'none'}],{duration:calmo.matches?160:420,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 const segui=()=>{const d=day(S.sel);S.y=d.getFullYear();S.m=d.getMonth()};
 function sfoglia(v){
@@ -771,6 +859,8 @@ pista.addEventListener('pointerdown',e=>{
   const su=m=>{
     if(m.pointerId!==e.pointerId)return;
     const dx=m.clientX-x0,dy=m.clientY-y0;
+    /* un contenuto staccato col dito non sfoglia */
+    if(!via&&S.drag){fine(m);return}
     if(!via){if(Math.hypot(dx,dy)<16)return;if(Math.abs(dy)>Math.abs(dx)){fine(m);return}via=true;x1=m.clientX;if(!pista.querySelector('.lato'))lati();pista.setPointerCapture(e.pointerId)}
     binario.metti(base+m.clientX-x1);st.push([m.timeStamp,m.clientX]);st=st.slice(-6);
   };
@@ -889,7 +979,7 @@ $('modo').onclick=e=>{
   const m=e.target.dataset.m;if(!m||m===S.modo)return;
   if(elenco()&&telefono.matches)segui();
   S.modo=m;try{localStorage.setItem('radioweb-vista',m)}catch(x){}
-  fermaPista();disegna();scrollTo(0,0);$('cal').animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'});
+  fermaPista();disegna();scrollTo(0,0);entra([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'});
 };
 $('mesi').addEventListener('beforetoggle',e=>{if(e.newState==='open')elencoMesi();const r=$('mese').getBoundingClientRect(),m=$('mesi');m.style.position='fixed';m.style.inset='auto';m.style.left=r.left+'px';m.style.top=r.bottom+6+'px'});
 addEventListener('keydown',e=>{if(S.aperta||e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft')passo(-1);if(e.key==='ArrowRight')passo(1)});

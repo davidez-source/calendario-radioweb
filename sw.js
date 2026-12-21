@@ -1,6 +1,6 @@
 // L'app si apre subito, anche senza rete, dalla copia salvata; intanto controlla se c'è una versione nuova.
 // I dati del foglio non passano da qui.
-const NOME = 'radioweb-2';
+const NOME = 'radioweb-3';
 const FILE = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'logo-192.png', 'logo-512.png', 'logo-pieno.png', 'logo-apple.png'];
 
 self.addEventListener('install', e => {
